@@ -1,4 +1,5 @@
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
+using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Db.Model;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Extensions;
 using MapsterMapper;
@@ -14,18 +15,29 @@ internal class SakRepository(SakDbContext dbContext, IMapper mapper, ILogger<Sak
     {
         using var activity = Tracer.Source.StartActivity();
         var sakEntity = mapper.Map<SakEntity>(sak);
-        var existingEntity = await dbContext.Saker.FindAsync(sakEntity.Id);
-        var updatedEntity = existingEntity == null
-            ? await dbContext.Saker.AddAsync(sakEntity)
-            : dbContext.Entry(existingEntity);
+        var trackedEntity = dbContext
+            .ChangeTracker.Entries<SakEntity>()
+            .FirstOrDefault(entry => entry.Entity.Id == sak.Id);
+        var updatedEntity = trackedEntity ?? await dbContext.Saker.AddAsync(sakEntity);
 
-        if (existingEntity != null)
+        if (trackedEntity is not null)
         {
             updatedEntity.CurrentValues.SetValues(sakEntity);
+            updatedEntity.State = EntityState.Modified;
         }
 
-        await dbContext.SaveChangesAsync();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        try
+        {
+            await dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            updatedEntity.State = EntityState.Detached;
+            throw new SakConcurrencyConflictException(sak.Id, exception);
+        }
         await updatedEntity.ReloadAsync();
+        await transaction.CommitAsync();
 
         return mapper.Map<Sak>(updatedEntity.Entity);
     }
