@@ -30,9 +30,11 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
     public async Task CreateOrUpdateSak_WhenCalled_PersistsSakEntityAsync()
     {
         // arrange
-        var newSak = TestData.CreateSakFaker(1).Generate() with
+        var fakeSak = TestData.CreateSakFaker(1).Generate();
+        var newSak = fakeSak with
         {
             Organisasjonsnummer = SampleOrgNr,
+            LastUpdated = fakeSak.CreatedAt,
         };
 
         // act
@@ -71,5 +73,33 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
         var allSaker = await _sut.GetSaker();
         // assert
         seed.Select(sak => sak.Id).ToList().ShouldBeSubsetOf([.. allSaker.Select(sak => sak.Id)]);
+    }
+
+    [Fact]
+    public async Task CreateOrUpdateSak_WhenCalled_PersistsDomainTimestampsAsync()
+    {
+        // arrange
+        var sak = TestData.CreateSakFaker().Generate() with
+        {
+            Id = Guid.NewGuid(),
+            Status = SakStatus.New,
+            CreatedAt = DateTime.UnixEpoch,
+            LastUpdated = DateTime.UnixEpoch.AddSeconds(1),
+        };
+
+        // act
+        var created = await _sut.CreateOrUpdateSak(sak);
+        var updated = await _sut.CreateOrUpdateSak(
+            created with
+            {
+                Status = SakStatus.InProgress,
+                LastUpdated = DateTime.UnixEpoch.AddSeconds(2),
+            }
+        );
+        // assert
+        created.CreatedAt.ShouldBe(sak.CreatedAt);
+        created.LastUpdated.ShouldBe(sak.LastUpdated);
+        updated.CreatedAt.ShouldBe(sak.CreatedAt);
+        updated.LastUpdated.ShouldBe(DateTime.UnixEpoch.AddSeconds(2));
     }
 }

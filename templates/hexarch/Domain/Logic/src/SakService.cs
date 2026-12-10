@@ -57,7 +57,7 @@ internal class SakService(ISakRepository sakRepository, IOptions<DomainConfigura
                     $"Cannot transition Sak with ID {sakId} from status {sak.Status} to {status}"
                 );
         }
-        var updatedSak = sak with { Status = status };
+        var updatedSak = sak with { Status = status, LastUpdated = DateTime.UtcNow };
         return await sakRepository.CreateOrUpdateSak(updatedSak);
     }
 

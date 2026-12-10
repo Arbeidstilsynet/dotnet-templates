@@ -91,6 +91,7 @@ public class SakServiceTests
         {
             Id = testId,
             Status = SakStatus.New,
+            LastUpdated = DateTime.UnixEpoch,
         };
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         _sakRepositoryMock
@@ -99,7 +100,14 @@ public class SakServiceTests
         //act
         var result = await _sut.StartSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.InProgress });
+        result.ShouldBeEquivalentTo(
+            mockedSakResponse with
+            {
+                Status = SakStatus.InProgress,
+                LastUpdated = result.LastUpdated,
+            }
+        );
+        result.LastUpdated.ShouldBeGreaterThan(mockedSakResponse.LastUpdated);
     }
 
     [Fact]
@@ -142,6 +150,7 @@ public class SakServiceTests
         {
             Id = testId,
             Status = SakStatus.InProgress,
+            LastUpdated = DateTime.UnixEpoch,
         };
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         _sakRepositoryMock
@@ -150,7 +159,14 @@ public class SakServiceTests
         //act
         var result = await _sut.EndSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.Done });
+        result.ShouldBeEquivalentTo(
+            mockedSakResponse with
+            {
+                Status = SakStatus.Done,
+                LastUpdated = result.LastUpdated,
+            }
+        );
+        result.LastUpdated.ShouldBeGreaterThan(mockedSakResponse.LastUpdated);
     }
 
     [Fact]
@@ -193,6 +209,7 @@ public class SakServiceTests
         {
             Id = testId,
             Status = SakStatus.Done,
+            LastUpdated = DateTime.UnixEpoch,
         };
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         _sakRepositoryMock
@@ -201,7 +218,14 @@ public class SakServiceTests
         //act
         var result = await _sut.ArchiveSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.Archived });
+        result.ShouldBeEquivalentTo(
+            mockedSakResponse with
+            {
+                Status = SakStatus.Archived,
+                LastUpdated = result.LastUpdated,
+            }
+        );
+        result.LastUpdated.ShouldBeGreaterThan(mockedSakResponse.LastUpdated);
     }
 
     [Fact]

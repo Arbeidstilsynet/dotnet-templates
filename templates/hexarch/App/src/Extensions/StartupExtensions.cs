@@ -3,6 +3,7 @@ using Arbeidstilsynet.Common.AspNetCore.Extensions.CrossCutting;
 using Arbeidstilsynet.Common.AspNetCore.Extensions.Extensions;
 using Arbeidstilsynet.Common.FeatureFlags.DependencyInjection;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App;
+using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
 
 namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Extensions;
 
@@ -53,7 +54,13 @@ internal static class StartupExtensions
     {
         app.AddStandardApi(
             authConfiguration: apiConfiguration.AuthenticationConfiguration,
-            options => options.AddExceptionMapping<SakNotFoundException>(HttpStatusCode.NotFound)
+            options =>
+            {
+                options.AddExceptionMapping<SakNotFoundException>(HttpStatusCode.NotFound);
+                options.AddExceptionMapping<SakConcurrencyConflictException>(
+                    HttpStatusCode.Conflict
+                );
+            }
         );
 
         app.MapFeatureFlagEndpoint();
