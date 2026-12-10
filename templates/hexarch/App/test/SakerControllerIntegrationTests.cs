@@ -2,6 +2,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Arbeidstilsynet.Common.TestExtensions.Snapshots;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test.Fixture;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App.Requests;
@@ -13,6 +14,10 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test;
 public class SakerControllerIntegrationTests(ApplicationFixture fixture)
 {
     private readonly HttpClient _client = fixture.CreateClient();
+
+    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings().UseDirectory(
+        "Snapshots"
+    );
     private readonly JsonSerializerOptions _options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -42,12 +47,11 @@ public class SakerControllerIntegrationTests(ApplicationFixture fixture)
         );
 
         // Assert
-        (
-            await response.Content.ReadFromJsonAsync<Sak>(
-                _options,
-                TestContext.Current.CancellationToken
-            )
-        )?.Organisasjonsnummer.ShouldBe(orgNr);
+        var result = await response.Content.ReadFromJsonAsync<Sak>(
+            _options,
+            TestContext.Current.CancellationToken
+        );
+        await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Theory]
@@ -96,7 +100,7 @@ public class SakerControllerIntegrationTests(ApplicationFixture fixture)
         );
 
         // Assert
-        response.ShouldBeEquivalentTo(createdSak);
+        await Snapshot.Verify(response, _snapshotSettings);
     }
 
     [Fact]

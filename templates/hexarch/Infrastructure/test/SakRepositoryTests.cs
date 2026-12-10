@@ -13,9 +13,9 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
 
     private static readonly string SampleOrgNr = "123456789";
 
-    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings()
-        .DontScrubGuids()
-        .UseDirectory("Snapshots");
+    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings().UseDirectory(
+        "Snapshots"
+    );
 
     public SakRepositoryTests(
         ITestOutputHelper testOutputHelper,
@@ -27,7 +27,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
     }
 
     [Fact]
-    public async Task CreateSak_WhenCalled_PersistsSakEntityAsync()
+    public async Task CreateOrUpdateSak_WhenCalled_PersistsSakEntityAsync()
     {
         // arrange
         var newSak = TestData.CreateSakFaker(1).Generate() with
@@ -36,23 +36,28 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
         };
 
         // act
-        var createdSak = await _sut.PersistSak(newSak);
+        var createdSak = await _sut.CreateOrUpdateSak(newSak);
         // assert
         var result = await _sut.GetSak(createdSak.Id);
         await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
-    public async Task UpdateSakStatus_WhenCalled_PersistsSakEntityAsync()
+    public async Task CreateOrUpdateSak_WhenCalledWithUpdatedStatus_PersistsSakEntityAsync()
     {
         // arrange
         var createdSak = TestData.CreateSakFaker(2).Generate() with
         {
             Organisasjonsnummer = SampleOrgNr,
         };
-        await _sut.PersistSak(createdSak);
+        await _sut.CreateOrUpdateSak(createdSak);
         // act
-        var updatedSak = await _sut.UpdateSakStatus(createdSak.Id, SakStatus.InProgress);
+        var updatedSak = await _sut.CreateOrUpdateSak(
+            createdSak with
+            {
+                Status = SakStatus.InProgress,
+            }
+        );
         // assert
         await Snapshot.Verify(updatedSak, _snapshotSettings);
     }

@@ -1,3 +1,4 @@
+using Arbeidstilsynet.Common.TestExtensions.Snapshots;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Logic.DependencyInjection;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App;
@@ -19,26 +20,28 @@ public class SakServiceTests
 
     private readonly DomainConfiguration _domainConfiguration = new() { SakDeadlineDays = 30 };
 
+    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings().UseDirectory(
+        "Snapshots"
+    );
+
     public SakServiceTests()
     {
         _sut = new SakService(_sakRepositoryMock, Options.Create(_domainConfiguration));
     }
 
     [Fact]
-    public async Task CreateNewSak_WhenCalledWithCreateSakDto_ReturnsMockedSak()
+    public async Task CreateNewSak_WhenCalledWithCreateSakDto_ReturnsCreatedSak()
     {
         //arrange
-        var mockedSakResponse = new Faker<Sak>().Generate() with
-        {
-            Organisasjonsnummer = SampleOrgNr,
-        };
-        _sakRepositoryMock.PersistSak(default!).ReturnsForAnyArgs(mockedSakResponse);
+        _sakRepositoryMock
+            .CreateOrUpdateSak(default!)
+            .ReturnsForAnyArgs(callInfo => callInfo.Arg<Sak>());
         //act
         var result = await _sut.CreateNewSak(
             new CreateSakDto { Organisasjonsnummer = SampleOrgNr }
         );
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse);
+        await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
@@ -84,12 +87,19 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        var mockedSakResponse = new Faker<Sak>().Generate() with { Id = testId };
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.InProgress).Returns(mockedSakResponse);
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Id = testId,
+            Status = SakStatus.New,
+        };
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        _sakRepositoryMock
+            .CreateOrUpdateSak(default!)
+            .ReturnsForAnyArgs(callInfo => callInfo.Arg<Sak>());
         //act
         var result = await _sut.StartSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse);
+        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.InProgress });
     }
 
     [Fact]
@@ -97,11 +107,30 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.InProgress).Returns(default(Sak?));
+        _sakRepositoryMock.GetSak(testId).Returns(default(Sak?));
         //act
         var act = () => _sut.StartSak(testId);
         //assert
         await act.ShouldThrowAsync<SakNotFoundException>();
+    }
+
+    [Theory]
+    [InlineData(SakStatus.InProgress)]
+    [InlineData(SakStatus.Archived)]
+    [InlineData(SakStatus.Done)]
+    public async Task StartSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
+    {
+        //arrange
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Status = status,
+        };
+        var testId = Guid.NewGuid();
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        //act
+        var act = () => _sut.StartSak(testId);
+        //assert
+        await act.ShouldThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -109,12 +138,19 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        var mockedSakResponse = new Faker<Sak>().Generate() with { Id = testId };
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.Done).Returns(mockedSakResponse);
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Id = testId,
+            Status = SakStatus.InProgress,
+        };
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        _sakRepositoryMock
+            .CreateOrUpdateSak(default!)
+            .ReturnsForAnyArgs(callInfo => callInfo.Arg<Sak>());
         //act
         var result = await _sut.EndSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse);
+        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.Done });
     }
 
     [Fact]
@@ -122,12 +158,30 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        Sak? mockedSakResponse = null;
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.Done).Returns(mockedSakResponse);
+        _sakRepositoryMock.GetSak(testId).Returns(default(Sak?));
         //act
         var act = () => _sut.EndSak(testId);
         //assert
         await act.ShouldThrowAsync<SakNotFoundException>();
+    }
+
+    [Theory]
+    [InlineData(SakStatus.New)]
+    [InlineData(SakStatus.Done)]
+    [InlineData(SakStatus.Archived)]
+    public async Task EndSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
+    {
+        //arrange
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Status = status,
+        };
+        var testId = Guid.NewGuid();
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        //act
+        var act = () => _sut.EndSak(testId);
+        //assert
+        await act.ShouldThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -135,12 +189,19 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        var mockedSakResponse = new Faker<Sak>().Generate() with { Id = testId };
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.Archived).Returns(mockedSakResponse);
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Id = testId,
+            Status = SakStatus.Done,
+        };
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        _sakRepositoryMock
+            .CreateOrUpdateSak(default!)
+            .ReturnsForAnyArgs(callInfo => callInfo.Arg<Sak>());
         //act
         var result = await _sut.ArchiveSak(testId);
         //assert
-        result.ShouldBeEquivalentTo(mockedSakResponse);
+        result.ShouldBeEquivalentTo(mockedSakResponse with { Status = SakStatus.Archived });
     }
 
     [Fact]
@@ -148,11 +209,29 @@ public class SakServiceTests
     {
         //arrange
         var testId = Guid.NewGuid();
-        Sak? mockedSakResponse = null;
-        _sakRepositoryMock.UpdateSakStatus(testId, SakStatus.Archived).Returns(mockedSakResponse);
+        _sakRepositoryMock.GetSak(testId).Returns(default(Sak?));
         //act
         var act = () => _sut.ArchiveSak(testId);
         //assert
         await act.ShouldThrowAsync<SakNotFoundException>();
+    }
+
+    [Theory]
+    [InlineData(SakStatus.New)]
+    [InlineData(SakStatus.InProgress)]
+    [InlineData(SakStatus.Archived)]
+    public async Task ArchiveSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
+    {
+        //arrange
+        var mockedSakResponse = new Faker<Sak>().Generate() with
+        {
+            Status = status,
+        };
+        var testId = Guid.NewGuid();
+        _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
+        //act
+        var act = () => _sut.ArchiveSak(testId);
+        //assert
+        await act.ShouldThrowAsync<InvalidOperationException>();
     }
 }
