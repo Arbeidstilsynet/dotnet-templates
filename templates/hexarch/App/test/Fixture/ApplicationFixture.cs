@@ -1,6 +1,3 @@
-using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
-using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App;
-using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App.Requests;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Db;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.DependencyInjection;
@@ -18,10 +15,6 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test.Fixture;
 public class ApplicationFixture : WebApplicationFactory<IAssemblyInfo>, IAsyncLifetime
 {
     private readonly PostgresDbDemoFixture _postgresDbDemoFixture = new();
-
-    private Sak? _seededSak;
-    internal Sak SeededSak =>
-        _seededSak ?? throw new InvalidOperationException("Database not seeded yet");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -53,21 +46,10 @@ public class ApplicationFixture : WebApplicationFactory<IAssemblyInfo>, IAsyncLi
         await migrationService.RunMigrations();
     }
 
-    private async Task SeedDatabase()
-    {
-        using var scope = Services.CreateScope();
-        var sakService = scope.ServiceProvider.GetRequiredService<ISakService>();
-
-        _seededSak = await sakService.CreateNewSak(
-            new CreateSakDto() { Organisasjonsnummer = "123456789" }
-        );
-    }
-
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
         await _postgresDbDemoFixture.InitializeAsync();
         await RunMigrations();
-        await SeedDatabase();
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()

@@ -10,29 +10,24 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Db;
 internal class SakRepository(SakDbContext dbContext, IMapper mapper, ILogger<SakRepository> logger)
     : Domain.Ports.Infrastructure.ISakRepository
 {
-    public async Task<Sak> PersistSak(Sak sak)
+    public async Task<Sak> CreateOrUpdateSak(Sak sak)
     {
         using var activity = Tracer.Source.StartActivity();
         var sakEntity = mapper.Map<SakEntity>(sak);
-        var updatedEntity = await dbContext.Saker.AddAsync(sakEntity);
+        var existingEntity = await dbContext.Saker.FindAsync(sakEntity.Id);
+        var updatedEntity = existingEntity == null
+            ? await dbContext.Saker.AddAsync(sakEntity)
+            : dbContext.Entry(existingEntity);
+
+        if (existingEntity != null)
+        {
+            updatedEntity.CurrentValues.SetValues(sakEntity);
+        }
 
         await dbContext.SaveChangesAsync();
         await updatedEntity.ReloadAsync();
 
         return mapper.Map<Sak>(updatedEntity.Entity);
-    }
-
-    public async Task<Sak?> UpdateSakStatus(Guid id, SakStatus sakStatus)
-    {
-        var entity = await dbContext.Saker.FindAsync(id);
-        if (entity != null)
-        {
-            entity.Status = sakStatus;
-            await dbContext.SaveChangesAsync();
-            return mapper.Map<Sak>(entity);
-        }
-        logger.LogSakNotFound(id);
-        return null;
     }
 
     public async Task<Sak?> GetSak(Guid? id)
