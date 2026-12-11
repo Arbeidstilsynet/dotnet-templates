@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
 
@@ -12,6 +13,7 @@ internal class SakEntity : BaseEntity
     public required string Organisasjonsnummer { get; set; }
 
     [Column(TypeName = "varchar(24)")]
+    [ConcurrencyCheck]
     public required SakStatus Status { get; set; }
 
     public required DateTime Deadline { get; set; }

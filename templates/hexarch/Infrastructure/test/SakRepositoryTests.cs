@@ -13,9 +13,9 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
 
     private static readonly string SampleOrgNr = "123456789";
 
-    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings()
-        .DontScrubGuids()
-        .UseDirectory("Snapshots");
+    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings().UseDirectory(
+        "Snapshots"
+    );
 
     public SakRepositoryTests(
         ITestOutputHelper testOutputHelper,
@@ -27,32 +27,39 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
     }
 
     [Fact]
-    public async Task CreateSak_WhenCalled_PersistsSakEntityAsync()
+    public async Task CreateOrUpdateSak_WhenCalled_PersistsSakEntityAsync()
     {
         // arrange
-        var newSak = TestData.CreateSakFaker(1).Generate() with
+        var fakeSak = TestData.CreateSakFaker(1).Generate();
+        var newSak = fakeSak with
         {
             Organisasjonsnummer = SampleOrgNr,
+            LastUpdated = fakeSak.CreatedAt,
         };
 
         // act
-        var createdSak = await _sut.PersistSak(newSak);
+        var createdSak = await _sut.CreateOrUpdateSak(newSak);
         // assert
         var result = await _sut.GetSak(createdSak.Id);
         await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
-    public async Task UpdateSakStatus_WhenCalled_PersistsSakEntityAsync()
+    public async Task CreateOrUpdateSak_WhenCalledWithUpdatedStatus_PersistsSakEntityAsync()
     {
         // arrange
         var createdSak = TestData.CreateSakFaker(2).Generate() with
         {
             Organisasjonsnummer = SampleOrgNr,
         };
-        await _sut.PersistSak(createdSak);
+        await _sut.CreateOrUpdateSak(createdSak);
         // act
-        var updatedSak = await _sut.UpdateSakStatus(createdSak.Id, SakStatus.InProgress);
+        var updatedSak = await _sut.CreateOrUpdateSak(
+            createdSak with
+            {
+                Status = SakStatus.InProgress,
+            }
+        );
         // assert
         await Snapshot.Verify(updatedSak, _snapshotSettings);
     }
@@ -66,5 +73,33 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
         var allSaker = await _sut.GetSaker();
         // assert
         seed.Select(sak => sak.Id).ToList().ShouldBeSubsetOf([.. allSaker.Select(sak => sak.Id)]);
+    }
+
+    [Fact]
+    public async Task CreateOrUpdateSak_WhenCalled_PersistsDomainTimestampsAsync()
+    {
+        // arrange
+        var sak = TestData.CreateSakFaker().Generate() with
+        {
+            Id = Guid.NewGuid(),
+            Status = SakStatus.New,
+            CreatedAt = DateTime.UnixEpoch,
+            LastUpdated = DateTime.UnixEpoch.AddSeconds(1),
+        };
+
+        // act
+        var created = await _sut.CreateOrUpdateSak(sak);
+        var updated = await _sut.CreateOrUpdateSak(
+            created with
+            {
+                Status = SakStatus.InProgress,
+                LastUpdated = DateTime.UnixEpoch.AddSeconds(2),
+            }
+        );
+        // assert
+        created.CreatedAt.ShouldBe(sak.CreatedAt);
+        created.LastUpdated.ShouldBe(sak.LastUpdated);
+        updated.CreatedAt.ShouldBe(sak.CreatedAt);
+        updated.LastUpdated.ShouldBe(DateTime.UnixEpoch.AddSeconds(2));
     }
 }
