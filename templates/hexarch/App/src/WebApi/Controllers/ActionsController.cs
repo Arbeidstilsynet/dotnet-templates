@@ -21,6 +21,8 @@ public class ActionsController(ISakService sakService) : ControllerBase
     /// <param name="sakId">Id of the sak</param>
     /// <returns></returns>
     [HttpPost("start-sak")]
+    [ProducesResponseType<Sak>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<Sak>> StartSak([FromQuery(Name = "SakId")] [Required] Guid sakId)
     {
         var result = await sakService.StartSak(sakId);
@@ -33,6 +35,8 @@ public class ActionsController(ISakService sakService) : ControllerBase
     /// <param name="sakId">Id of the sak</param>
     /// <returns></returns>
     [HttpPost("end-sak")]
+    [ProducesResponseType<Sak>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<Sak>> EndSak([FromQuery(Name = "SakId")] [Required] Guid sakId)
     {
         var result = await sakService.EndSak(sakId);
@@ -45,6 +49,8 @@ public class ActionsController(ISakService sakService) : ControllerBase
     /// <param name="sakId">Id of the sak</param>
     /// <returns></returns>
     [HttpPost("archive-sak")]
+    [ProducesResponseType<Sak>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<Sak>> ArchiveSak(
         [FromQuery(Name = "SakId")] [Required] Guid sakId
     )

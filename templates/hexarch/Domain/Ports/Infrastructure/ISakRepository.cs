@@ -4,10 +4,10 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infra
 
 public interface ISakRepository
 {
-    public Task<Sak> PersistSak(Sak sak);
-
-    public Task<Sak?> UpdateSakStatus(Guid id, SakStatus sakStatus);
+    /// <summary>
+    /// Creates a Sak or updates one previously loaded through this repository instance.
+    /// </summary>
+    public Task<Sak> CreateOrUpdateSak(Sak sak);
     public Task<Sak?> GetSak(Guid? id);
-
     public Task<IEnumerable<Sak>> GetSaker();
 }

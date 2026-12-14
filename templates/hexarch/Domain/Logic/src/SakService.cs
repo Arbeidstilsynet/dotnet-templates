@@ -27,7 +27,7 @@ internal class SakService(ISakRepository sakRepository, IOptions<DomainConfigura
             Deadline = deadline,
         };
 
-        return await sakRepository.PersistSak(sak);
+        return await sakRepository.CreateOrUpdateSak(sak);
     }
 
     public async Task<IEnumerable<Sak>> GetAllSaker()
@@ -35,22 +35,45 @@ internal class SakService(ISakRepository sakRepository, IOptions<DomainConfigura
         return await sakRepository.GetSaker();
     }
 
+    private async Task<Sak> UpdateSakStatus(Guid sakId, SakStatus status)
+    {
+        var sak = await sakRepository.GetSak(sakId) ?? throw new SakNotFoundException(sakId);
+        switch (status)
+        {
+            case SakStatus.InProgress when sak.Status != SakStatus.New:
+                throw new InvalidOperationException(
+                    $"Cannot transition Sak with ID {sakId} from status {sak.Status} to {status}"
+                );
+            case SakStatus.Done when sak.Status != SakStatus.InProgress:
+                throw new InvalidOperationException(
+                    $"Cannot transition Sak with ID {sakId} from status {sak.Status} to {status}"
+                );
+            case SakStatus.Archived when sak.Status != SakStatus.Done:
+                throw new InvalidOperationException(
+                    $"Cannot transition Sak with ID {sakId} from status {sak.Status} to {status}"
+                );
+            case SakStatus.New:
+                throw new InvalidOperationException(
+                    $"Cannot transition Sak with ID {sakId} from status {sak.Status} to {status}"
+                );
+        }
+        var updatedSak = sak with { Status = status, LastUpdated = DateTime.UtcNow };
+        return await sakRepository.CreateOrUpdateSak(updatedSak);
+    }
+
     public async Task<Sak> ArchiveSak(Guid sakId)
     {
-        return await sakRepository.UpdateSakStatus(sakId, SakStatus.Archived)
-            ?? throw new SakNotFoundException(sakId);
+        return await UpdateSakStatus(sakId, SakStatus.Archived);
     }
 
     public async Task<Sak> EndSak(Guid sakId)
     {
-        return await sakRepository.UpdateSakStatus(sakId, SakStatus.Done)
-            ?? throw new SakNotFoundException(sakId);
+        return await UpdateSakStatus(sakId, SakStatus.Done);
     }
 
     public async Task<Sak> StartSak(Guid sakId)
     {
-        return await sakRepository.UpdateSakStatus(sakId, SakStatus.InProgress)
-            ?? throw new SakNotFoundException(sakId);
+        return await UpdateSakStatus(sakId, SakStatus.InProgress);
     }
 
     public async Task<Sak> GetSakById(Guid sakId)

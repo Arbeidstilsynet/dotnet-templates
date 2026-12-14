@@ -2,8 +2,12 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Arbeidstilsynet.Common.TestExtensions.Snapshots;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test.Fixture;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
+using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App;
+using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App.Requests;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test;
@@ -12,6 +16,11 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Test;
 public class ActionsControllerIntegrationTests(ApplicationFixture fixture)
 {
     private readonly HttpClient _client = fixture.CreateClient();
+
+    private readonly SnapshotSettings _snapshotSettings = new SnapshotSettings().UseDirectory(
+        "Snapshots"
+    );
+
     private readonly JsonSerializerOptions _options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -21,25 +30,23 @@ public class ActionsControllerIntegrationTests(ApplicationFixture fixture)
     [Fact]
     public async Task ActionsStartSak_Post_UpdatesStatus()
     {
+        // Arrange
+        var sak = await CreateSak(SakStatus.New);
+
         // Act
         var response = await _client.PostAsync(
-            $"/actions/start-sak?sakId={fixture.SeededSak.Id}",
+            $"/actions/start-sak?sakId={sak.Id}",
             null,
             TestContext.Current.CancellationToken
         );
 
         // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var result = await response.Content.ReadFromJsonAsync<Sak>(
             _options,
             TestContext.Current.CancellationToken
         );
-        result?.ShouldBeEquivalentTo(
-            fixture.SeededSak with
-            {
-                Status = SakStatus.InProgress,
-                LastUpdated = result.LastUpdated,
-            }
-        );
+        await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
@@ -81,25 +88,23 @@ public class ActionsControllerIntegrationTests(ApplicationFixture fixture)
     [Fact]
     public async Task ActionsEndSak_Post_UpdatesStatus()
     {
+        // Arrange
+        var sak = await CreateSak(SakStatus.InProgress);
+
         // Act
         var response = await _client.PostAsync(
-            $"/actions/end-sak?sakId={fixture.SeededSak.Id}",
+            $"/actions/end-sak?sakId={sak.Id}",
             null,
             TestContext.Current.CancellationToken
         );
 
         // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var result = await response.Content.ReadFromJsonAsync<Sak>(
             _options,
             TestContext.Current.CancellationToken
         );
-        result?.ShouldBeEquivalentTo(
-            fixture.SeededSak with
-            {
-                Status = SakStatus.Done,
-                LastUpdated = result.LastUpdated,
-            }
-        );
+        await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
@@ -141,25 +146,23 @@ public class ActionsControllerIntegrationTests(ApplicationFixture fixture)
     [Fact]
     public async Task ActionsArchiveSak_Post_UpdatesStatus()
     {
+        // Arrange
+        var sak = await CreateSak(SakStatus.Done);
+
         // Act
         var response = await _client.PostAsync(
-            $"/actions/archive-sak?sakId={fixture.SeededSak.Id}",
+            $"/actions/archive-sak?sakId={sak.Id}",
             null,
             TestContext.Current.CancellationToken
         );
 
         // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var result = await response.Content.ReadFromJsonAsync<Sak>(
             _options,
             TestContext.Current.CancellationToken
         );
-        result?.ShouldBeEquivalentTo(
-            fixture.SeededSak with
-            {
-                Status = SakStatus.Archived,
-                LastUpdated = result.LastUpdated,
-            }
-        );
+        await Snapshot.Verify(result, _snapshotSettings);
     }
 
     [Fact]
@@ -196,5 +199,31 @@ public class ActionsControllerIntegrationTests(ApplicationFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private async Task<Sak> CreateSak(SakStatus status)
+    {
+        if (status is not (SakStatus.New or SakStatus.InProgress or SakStatus.Done))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status));
+        }
+
+        using var scope = fixture.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ISakService>();
+        var sak = await service.CreateNewSak(
+            new CreateSakDto { Organisasjonsnummer = "123456789" }
+        );
+
+        if (status is SakStatus.InProgress or SakStatus.Done)
+        {
+            sak = await service.StartSak(sak.Id);
+        }
+
+        if (status is SakStatus.Done)
+        {
+            sak = await service.EndSak(sak.Id);
+        }
+
+        return sak;
     }
 }
