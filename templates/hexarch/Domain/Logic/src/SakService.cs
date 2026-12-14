@@ -7,11 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Logic;
 
-internal class SakService(
-    ISakRepository sakRepository,
-    IUnitOfWork unitOfWork,
-    IOptions<DomainConfiguration> domainConfig
-) : ISakService
+internal class SakService(ISakRepository sakRepository, IOptions<DomainConfiguration> domainConfig)
+    : ISakService
 {
     public async Task<Sak> CreateNewSak(CreateSakDto sakDto)
     {
@@ -30,9 +27,7 @@ internal class SakService(
             Deadline = deadline,
         };
 
-        var createdSak = await sakRepository.CreateOrUpdateSak(sak);
-        await unitOfWork.SaveChanges();
-        return createdSak;
+        return await sakRepository.CreateOrUpdateSak(sak);
     }
 
     public async Task<IEnumerable<Sak>> GetAllSaker()
@@ -63,9 +58,7 @@ internal class SakService(
                 );
         }
         var updatedSak = sak with { Status = status, LastUpdated = DateTime.UtcNow };
-        var result = await sakRepository.CreateOrUpdateSak(updatedSak);
-        await unitOfWork.SaveChanges();
-        return result;
+        return await sakRepository.CreateOrUpdateSak(updatedSak);
     }
 
     public async Task<Sak> ArchiveSak(Guid sakId)

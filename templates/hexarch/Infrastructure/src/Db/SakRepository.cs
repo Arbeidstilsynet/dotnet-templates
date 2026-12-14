@@ -1,5 +1,4 @@
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
-using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Db.Model;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Extensions;
 using MapsterMapper;
@@ -25,6 +24,8 @@ internal class SakRepository(SakDbContext dbContext, IMapper mapper, ILogger<Sak
             updatedEntity.CurrentValues.SetValues(sakEntity);
             updatedEntity.State = EntityState.Modified;
         }
+
+        await dbContext.SaveChangesAsync();
 
         return mapper.Map<Sak>(updatedEntity.Entity);
     }

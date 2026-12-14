@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- feat: implement domain logic and unit of work pattern
+- feat: implement domain logic
 
 ## 4.0.1
 
