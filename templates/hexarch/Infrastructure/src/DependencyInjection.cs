@@ -31,13 +31,10 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseMigrationService, DatabaseMigrationService>();
         services.AddDbContext<SakDbContext>(opt =>
         {
-            opt.UseNpgsql(
-                infrastructureConfiguration.ConnectionString,
-                options =>
-                {
-                    options.MigrationsHistoryTable("ef_migrations_history");
-                }
-            );
+            opt.UseNpgsql(infrastructureConfiguration.ConnectionString, options =>
+            {
+                options.MigrationsHistoryTable("ef_migrations_history");
+            });
         });
         services.AddMapper();
 
