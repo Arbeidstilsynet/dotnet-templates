@@ -129,10 +129,7 @@ public class SakServiceTests
     public async Task StartSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
     {
         //arrange
-        var mockedSakResponse = new Faker<Sak>().Generate() with
-        {
-            Status = status,
-        };
+        var mockedSakResponse = new Faker<Sak>().Generate() with { Status = status };
         var testId = Guid.NewGuid();
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         //act
@@ -188,10 +185,7 @@ public class SakServiceTests
     public async Task EndSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
     {
         //arrange
-        var mockedSakResponse = new Faker<Sak>().Generate() with
-        {
-            Status = status,
-        };
+        var mockedSakResponse = new Faker<Sak>().Generate() with { Status = status };
         var testId = Guid.NewGuid();
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         //act
@@ -247,10 +241,7 @@ public class SakServiceTests
     public async Task ArchiveSak_WhenCalledWithInvalidStatus_ThrowsAsync(SakStatus status)
     {
         //arrange
-        var mockedSakResponse = new Faker<Sak>().Generate() with
-        {
-            Status = status,
-        };
+        var mockedSakResponse = new Faker<Sak>().Generate() with { Status = status };
         var testId = Guid.NewGuid();
         _sakRepositoryMock.GetSak(testId).Returns(mockedSakResponse);
         //act
