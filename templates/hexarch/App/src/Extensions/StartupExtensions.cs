@@ -3,7 +3,7 @@ using Arbeidstilsynet.Common.AspNetCore.Extensions.CrossCutting;
 using Arbeidstilsynet.Common.AspNetCore.Extensions.Extensions;
 using Arbeidstilsynet.Common.FeatureFlags.DependencyInjection;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.App;
-using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.App.Extensions;
 
@@ -57,9 +57,7 @@ internal static class StartupExtensions
             options =>
             {
                 options.AddExceptionMapping<SakNotFoundException>(HttpStatusCode.NotFound);
-                options.AddExceptionMapping<SakConcurrencyConflictException>(
-                    HttpStatusCode.Conflict
-                );
+                options.AddExceptionMapping<DbUpdateConcurrencyException>(HttpStatusCode.Conflict);
             }
         );
 

@@ -26,19 +26,6 @@ internal class SakRepository(SakDbContext dbContext, IMapper mapper, ILogger<Sak
             updatedEntity.State = EntityState.Modified;
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync();
-        try
-        {
-            await dbContext.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException exception)
-        {
-            updatedEntity.State = EntityState.Detached;
-            throw new SakConcurrencyConflictException(sak.Id, exception);
-        }
-        await updatedEntity.ReloadAsync();
-        await transaction.CommitAsync();
-
         return mapper.Map<Sak>(updatedEntity.Entity);
     }
 

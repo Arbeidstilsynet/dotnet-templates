@@ -15,6 +15,7 @@ public class SakServiceTests
 {
     private readonly SakService _sut; // System Under Test
     private readonly ISakRepository _sakRepositoryMock = Substitute.For<ISakRepository>();
+    private readonly IUnitOfWork _unitOfWorkMock = Substitute.For<IUnitOfWork>();
 
     private const string SampleOrgNr = "123456789";
 
@@ -26,7 +27,11 @@ public class SakServiceTests
 
     public SakServiceTests()
     {
-        _sut = new SakService(_sakRepositoryMock, Options.Create(_domainConfiguration));
+        _sut = new SakService(
+            _sakRepositoryMock,
+            _unitOfWorkMock,
+            Options.Create(_domainConfiguration)
+        );
     }
 
     [Fact]
@@ -42,6 +47,7 @@ public class SakServiceTests
         );
         //assert
         await Snapshot.Verify(result, _snapshotSettings);
+        await _unitOfWorkMock.Received(1).SaveChanges(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -108,6 +114,7 @@ public class SakServiceTests
             }
         );
         result.LastUpdated.ShouldBeGreaterThan(mockedSakResponse.LastUpdated);
+        await _unitOfWorkMock.Received(1).SaveChanges(Arg.Any<CancellationToken>());
     }
 
     [Fact]

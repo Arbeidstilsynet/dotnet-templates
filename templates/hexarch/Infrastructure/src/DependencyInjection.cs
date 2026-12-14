@@ -27,6 +27,7 @@ public static class DependencyInjection
     )
     {
         services.AddScoped<ISakRepository, SakRepository>();
+        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<SakDbContext>());
         services.AddSingleton(infrastructureConfiguration);
         services.AddScoped<IDatabaseMigrationService, DatabaseMigrationService>();
         services.AddDbContext<SakDbContext>(opt =>

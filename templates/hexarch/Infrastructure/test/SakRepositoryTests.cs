@@ -2,6 +2,8 @@ using Arbeidstilsynet.Common.TestExtensions.Snapshots;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Data;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Domain.Ports.Infrastructure;
 using Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Test.Fixtures;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
@@ -10,6 +12,7 @@ namespace Arbeidstilsynet.HexagonalArchitectureTemplateDocker.Infrastructure.Tes
 public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
 {
     private readonly ISakRepository _sut; // System Under Test
+    private readonly IUnitOfWork _unitOfWork;
 
     private static readonly string SampleOrgNr = "123456789";
 
@@ -24,6 +27,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
         : base(testOutputHelper, infrastractureAdapterTestFixture)
     {
         _sut = infrastractureAdapterTestFixture.GetService<ISakRepository>(testOutputHelper)!;
+        _unitOfWork = infrastractureAdapterTestFixture.GetService<IUnitOfWork>(testOutputHelper)!;
     }
 
     [Fact]
@@ -39,6 +43,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
 
         // act
         var createdSak = await _sut.CreateOrUpdateSak(newSak);
+        await _unitOfWork.SaveChanges(TestContext.Current.CancellationToken);
         // assert
         var result = await _sut.GetSak(createdSak.Id);
         await Snapshot.Verify(result, _snapshotSettings);
@@ -53,6 +58,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
             Organisasjonsnummer = SampleOrgNr,
         };
         await _sut.CreateOrUpdateSak(createdSak);
+        await _unitOfWork.SaveChanges(TestContext.Current.CancellationToken);
         // act
         var updatedSak = await _sut.CreateOrUpdateSak(
             createdSak with
@@ -60,6 +66,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
                 Status = SakStatus.InProgress,
             }
         );
+        await _unitOfWork.SaveChanges(TestContext.Current.CancellationToken);
         // assert
         await Snapshot.Verify(updatedSak, _snapshotSettings);
     }
@@ -89,6 +96,7 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
 
         // act
         var created = await _sut.CreateOrUpdateSak(sak);
+        await _unitOfWork.SaveChanges(TestContext.Current.CancellationToken);
         var updated = await _sut.CreateOrUpdateSak(
             created with
             {
@@ -96,10 +104,37 @@ public class SakRepositoryTests : TestBed<InfrastructureAdapterTestFixture>
                 LastUpdated = DateTime.UnixEpoch.AddSeconds(2),
             }
         );
+        await _unitOfWork.SaveChanges(TestContext.Current.CancellationToken);
         // assert
         created.CreatedAt.ShouldBe(sak.CreatedAt);
         created.LastUpdated.ShouldBe(sak.LastUpdated);
         updated.CreatedAt.ShouldBe(sak.CreatedAt);
         updated.LastUpdated.ShouldBe(DateTime.UnixEpoch.AddSeconds(2));
+    }
+
+    [Fact]
+    public async Task SaveChanges_WhenSakWasChangedConcurrently_ThrowsDbUpdateConcurrencyExceptionAsync()
+    {
+        // arrange
+        var sakId = _fixture.SeededEntities[0].Id;
+        var serviceProvider = _fixture.GetServiceProvider(_testOutputHelper);
+        using var firstScope = serviceProvider.CreateScope();
+        using var secondScope = serviceProvider.CreateScope();
+        var firstRepository = firstScope.ServiceProvider.GetRequiredService<ISakRepository>();
+        var secondRepository = secondScope.ServiceProvider.GetRequiredService<ISakRepository>();
+        var firstSak = (await firstRepository.GetSak(sakId))!;
+        var secondSak = (await secondRepository.GetSak(sakId))!;
+        await firstRepository.CreateOrUpdateSak(firstSak with { Status = SakStatus.Archived });
+        await firstScope
+            .ServiceProvider.GetRequiredService<IUnitOfWork>()
+            .SaveChanges(TestContext.Current.CancellationToken);
+        await secondRepository.CreateOrUpdateSak(secondSak with { Status = SakStatus.Done });
+        // act
+        var act = () =>
+            secondScope
+                .ServiceProvider.GetRequiredService<IUnitOfWork>()
+                .SaveChanges(TestContext.Current.CancellationToken);
+        // assert
+        await act.ShouldThrowAsync<DbUpdateConcurrencyException>();
     }
 }
